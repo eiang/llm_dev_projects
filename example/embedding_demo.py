@@ -28,13 +28,24 @@ document_vectors = list(
         model.embed(documents)
     )
 
+large_documents = documents*1000
+large_documents_vectors = list(
+        model.embed(large_documents)
+    )
+large_documents1 = documents*3
+large_documents_vectors1 = list(
+        model.embed(large_documents1)
+    )
+
 def search(query,documents,document_vectors,model,top_k=2):
     query_vector = list(
         model.embed([query])
     )[0]
-   
     results = []
+    comparison_count = 0
+    
     for index, document in enumerate(documents):
+        comparison_count += 1
         score = cosine_similarity(
             query_vector,
             document_vectors[index],
@@ -45,6 +56,9 @@ def search(query,documents,document_vectors,model,top_k=2):
                 "score": score,
             }
         )
+        
+    print("本次向量比较次数:", comparison_count)
+    
     sorted_results = sorted(
         results,
         key=lambda item: item["score"],
@@ -59,16 +73,16 @@ query2 = "员工一年有多少天年假？"
 
 results1 = search(
     query=query1,
-    documents=documents,
-    document_vectors=document_vectors,
+    documents=large_documents,
+    document_vectors=large_documents_vectors,
     model=model,
     top_k=1,
 )
 
 results2 = search(
     query=query2,
-    documents=documents,
-    document_vectors=document_vectors,
+    documents=large_documents1,
+    document_vectors=large_documents_vectors1,
     model=model,
     top_k=1,
 )
