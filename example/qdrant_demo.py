@@ -1,6 +1,6 @@
 from fastembed import TextEmbedding
 from qdrant_client import QdrantClient
-from qdrant_client.models import PointStruct
+from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue, PointStruct
 
 client = QdrantClient(url="http://localhost:6333")
 
@@ -23,6 +23,9 @@ document = {
     "metadata": {
         "source": "company_policy.txt",
         "chunk_index": 0,
+        "department": "sre",
+        "version": "current",
+        "status": "active",
     },
 }
 document2 = {
@@ -30,6 +33,9 @@ document2 = {
     "metadata": {
         "source": "company_policy.txt",
         "chunk_index": 1,
+        "department": "hr",
+        "version": "current",
+        "status": "deleted",
     },
 }
 vector = list(
@@ -46,6 +52,9 @@ point = PointStruct(
         "text": document["text"],
         "source": document["metadata"]["source"],
         "chunk_index": document["metadata"]["chunk_index"],
+        "department": document["metadata"]["department"],
+        "version": document["metadata"]["version"],
+        "status": document["metadata"]["status"],
     },
 )
 point2 = PointStruct(
@@ -55,18 +64,21 @@ point2 = PointStruct(
         "text": document2["text"],
         "source": document2["metadata"]["source"],
         "chunk_index": document2["metadata"]["chunk_index"],
+        "department": document2["metadata"]["department"],
+        "version": document2["metadata"]["version"],
+        "status": document2["metadata"]["status"],
     },
 )
 
 
 
-# client.upsert(
-#     collection_name="company_policy",
-#     points=[point,point2],
-#     wait=True,
-# )
+client.upsert(
+    collection_name="company_policy",
+    points=[point,point2],
+    wait=True,
+)
 
-# print("Point 写入成功")
+print("Point 写入成功")
 
 points = client.retrieve(
     collection_name="company_policy",
@@ -91,6 +103,27 @@ query_vector = list(
 results = client.query_points(
     collection_name="company_policy",
     query=query_vector.tolist(),
+    query_filter=Filter(
+        must=[FieldCondition(
+            key="version",
+            match=MatchValue(
+                value="current",
+            ),
+        )],
+        should = [FieldCondition(
+            key="department",
+            match=MatchAny(
+                any=["hr", "finance"],
+            ),
+        ),
+        ],
+        must_not = [FieldCondition(
+            key="status",
+            match=MatchValue(
+                value="deleted",
+            ),
+        )],  
+    ),
     limit=2,
     with_payload=True,
 ).points
@@ -102,10 +135,11 @@ for result in results:
     print("payload:", result.payload)
     print("---")
 
-collection_info = client.get_collection(
-    collection_name="company_policy"
-)
 
-print("points_count:", collection_info.points_count)
-print("indexed_vectors_count:", collection_info.indexed_vectors_count)
-print("status:", collection_info.status)
+# collection_info = client.get_collection(
+#     collection_name="company_policy"
+# )
+
+# print("points_count:", collection_info.points_count)
+# print("indexed_vectors_count:", collection_info.indexed_vectors_count)
+# print("status:", collection_info.status)
