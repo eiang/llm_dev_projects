@@ -1,4 +1,5 @@
 from fastembed import TextEmbedding
+from qdrant_client import models
 from qdrant_client import QdrantClient
 from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue, PointStruct
 
@@ -72,20 +73,20 @@ point2 = PointStruct(
 
 
 
-client.upsert(
-    collection_name="company_policy",
-    points=[point,point2],
-    wait=True,
-)
+# client.upsert(
+#     collection_name="company_policy",
+#     points=[point,point2],
+#     wait=True,
+# )
 
-print("Point 写入成功")
+# print("Point 写入成功")
 
-points = client.retrieve(
-    collection_name="company_policy",
-    ids=[1, 2],
-    with_payload=True,
-    with_vectors=False,
-)
+# points = client.retrieve(
+#     collection_name="company_policy",
+#     ids=[1, 2],
+#     with_payload=True,
+#     with_vectors=False,
+# )
 
 # for point in points:
 #     print("id:", point.id)
@@ -98,35 +99,54 @@ query_vector = list(
     model.embed([query])
 )[0]
 
-
-
-results = client.query_points(
+client.create_payload_index(
     collection_name="company_policy",
-    query=query_vector.tolist(),
-    query_filter=Filter(
-        must=[FieldCondition(
-            key="version",
-            match=MatchValue(
-                value="current",
-            ),
-        )],
-        should = [FieldCondition(
-            key="department",
-            match=MatchAny(
-                any=["hr", "finance"],
-            ),
+    field_name="department",
+    field_schema=models.PayloadSchemaType.KEYWORD,
+)
+client.create_payload_index(
+    collection_name="company_policy",
+    field_name="status",
+    field_schema=models.PayloadSchemaType.KEYWORD,
+)
+client.create_payload_index(
+    collection_name="company_policy",
+    field_name="version",
+    field_schema=models.PayloadSchemaType.KEYWORD,
+)
+
+authorized_departments = ["hr"]
+
+if not authorized_departments:
+    print("您没有权限查询")
+else:
+    results = client.query_points(
+        collection_name="company_policy",
+        query=query_vector.tolist(),
+        query_filter=Filter(
+            must=[
+                FieldCondition(
+                    key="version",
+                    match=MatchValue(value="current"),
+                ),
+                FieldCondition(
+                    key="department",
+                    match=MatchAny(
+                        any=authorized_departments,
+                    ),
+                ),
+            ],
+            must_not=[
+                FieldCondition(
+                    key="status",
+                    match=MatchValue(value="deleted"),
+                ),
+            ],
         ),
-        ],
-        must_not = [FieldCondition(
-            key="status",
-            match=MatchValue(
-                value="deleted",
-            ),
-        )],  
-    ),
-    limit=2,
-    with_payload=True,
-).points
+        limit=2,
+        with_payload=True,
+    ).points
+
 
 
 for result in results:
