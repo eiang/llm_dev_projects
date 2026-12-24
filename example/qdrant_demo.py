@@ -36,7 +36,7 @@ document2 = {
         "chunk_index": 1,
         "department": "hr",
         "version": "current",
-        "status": "deleted",
+        "status": "active",
     },
 }
 vector = list(
@@ -115,7 +115,7 @@ client.create_payload_index(
     field_schema=models.PayloadSchemaType.KEYWORD,
 )
 
-authorized_departments = ["hr"]
+authorized_departments = ["hr", "sre"]
 
 if not authorized_departments:
     print("您没有权限查询")
@@ -146,20 +146,18 @@ else:
         limit=2,
         with_payload=True,
     ).points
+    for result in results:
+        print("id:", result.id)
+        print("score:", result.score)
+        print("payload:", result.payload)
+        print("---")
 
 
+collection_info = client.get_collection(
+    collection_name="company_policy"
+)
 
-for result in results:
-    print("id:", result.id)
-    print("score:", result.score)
-    print("payload:", result.payload)
-    print("---")
-
-
-# collection_info = client.get_collection(
-#     collection_name="company_policy"
-# )
-
-# print("points_count:", collection_info.points_count)
-# print("indexed_vectors_count:", collection_info.indexed_vectors_count)
-# print("status:", collection_info.status)
+print("points_count:", collection_info.points_count)
+print("indexed_vectors_count:", collection_info.indexed_vectors_count)
+print("status:", collection_info.status)
+print("payload_schema:", collection_info.payload_schema)
