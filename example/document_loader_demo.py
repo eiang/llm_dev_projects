@@ -1,8 +1,21 @@
 from pathlib import Path
+from uuid import NAMESPACE_URL, uuid5
+
+from fastembed import TextEmbedding
 from text_splitter import split_by_lines
+
+# 加载embedding模型
+model = TextEmbedding(
+    model_name="BAAI/bge-small-zh-v1.5"
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 data_dir = BASE_DIR / "data"
+
+
+
+
+
 
 def load_documents(data_dir: Path) -> list[dict]:
     documents = []
@@ -20,6 +33,7 @@ def load_documents(data_dir: Path) -> list[dict]:
             "text": text,
             "metadata": {
                 "source": path.name,
+                "document_id": path.relative_to(data_dir).as_posix(),
             },
         }
 
@@ -56,18 +70,50 @@ def chunk_documents(
 
     return chunks
 
+# 构建point id
+def build_point_id(
+    document_id: str,
+    chunk_index: int,
+) -> str:
+    key = f"{document_id}:{chunk_index}"
 
+    return str(uuid5(NAMESPACE_URL, key))
     
 documents = load_documents(data_dir)
 
 chunks = chunk_documents(documents)
 
-print("文档数量:", len(documents))
-print("Chunk 数量:", len(chunks))
+texts = [chunk["text"] for chunk in chunks]
 
-for chunk in chunks:
-    print(chunk)
+vectors = list(model.embed(texts))
 
+print("文本数量:", len(texts))
+print("向量数量:", len(vectors))
+print("向量维度:", vectors[0].shape)
 
+embedded_chunks = []
+
+for chunk, vector in zip(chunks, vectors, strict=True):
+    embedded_chunks.append({
+        "text": chunk["text"],
+        "metadata": chunk["metadata"].copy(),
+        "vector": vector.tolist(),
+    })
+
+print("向量化后的 Chunk 数量:", len(embedded_chunks))
+
+for item in embedded_chunks:
+    metadata = item["metadata"]
+
+    item["id"] = build_point_id(
+        metadata["document_id"],
+        metadata["chunk_index"],
+    )
+
+    print(
+        metadata["document_id"],
+        metadata["chunk_index"],
+        item["id"],
+    )
 
 

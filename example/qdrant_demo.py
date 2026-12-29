@@ -1,6 +1,5 @@
 from fastembed import TextEmbedding
-from qdrant_client import models
-from qdrant_client import QdrantClient
+from qdrant_client import QdrantClient, models
 from qdrant_client.models import FieldCondition, Filter, MatchAny, MatchValue, PointStruct
 
 client = QdrantClient(url="http://localhost:6333")
@@ -128,7 +127,7 @@ else:
                 FieldCondition(
                     key="version",
                     match=MatchValue(value="current"),
-                ),
+                ), 
                 FieldCondition(
                     key="department",
                     match=MatchAny(
