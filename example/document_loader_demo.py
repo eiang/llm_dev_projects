@@ -2,6 +2,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
 from fastembed import TextEmbedding
+from qdrant_client import QdrantClient, models
 from text_splitter import split_by_lines
 
 # 加载embedding模型
@@ -11,8 +12,6 @@ model = TextEmbedding(
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 data_dir = BASE_DIR / "data"
-
-
 
 
 
@@ -87,9 +86,9 @@ texts = [chunk["text"] for chunk in chunks]
 
 vectors = list(model.embed(texts))
 
-print("文本数量:", len(texts))
-print("向量数量:", len(vectors))
-print("向量维度:", vectors[0].shape)
+# print("文本数量:", len(texts))
+# print("向量数量:", len(vectors))
+# print("向量维度:", vectors[0].shape)
 
 embedded_chunks = []
 
@@ -100,8 +99,9 @@ for chunk, vector in zip(chunks, vectors, strict=True):
         "vector": vector.tolist(),
     })
 
-print("向量化后的 Chunk 数量:", len(embedded_chunks))
+# print("向量化后的 Chunk 数量:", len(embedded_chunks))
 
+# 构建point id
 for item in embedded_chunks:
     metadata = item["metadata"]
 
@@ -110,10 +110,58 @@ for item in embedded_chunks:
         metadata["chunk_index"],
     )
 
-    print(
-        metadata["document_id"],
-        metadata["chunk_index"],
-        item["id"],
+    # print(
+    #     metadata["document_id"],
+    #     metadata["chunk_index"],
+    #     item["id"],
+    # )
+client = QdrantClient(url="http://localhost:6333")
+
+COLLECTION_NAME = "company_policy_v2"
+
+if not client.collection_exists(COLLECTION_NAME):
+    client.create_collection(
+        collection_name=COLLECTION_NAME,
+        vectors_config=models.VectorParams(
+            size=512,
+            distance=models.Distance.COSINE,
+        ),
     )
 
+points = []
+for item in embedded_chunks:
+    point = models.PointStruct(
+        id=item["id"],
+        vector=item["vector"],
+        payload={
+            "text": item["text"],
+            **item["metadata"],
+        },
+    )
 
+    points.append(point)
+
+client.upsert(
+    collection_name=COLLECTION_NAME,
+    points=points,
+    wait=True,
+)
+
+count = client.count(
+    collection_name=COLLECTION_NAME,
+    exact=True,
+).count
+
+print("本次写入 Point 数量:", len(points))  
+print("数据库实际 Point 数量:", count)  
+
+records = client.retrieve(
+    collection_name=COLLECTION_NAME,
+    ids=[build_point_id("hr_policy.txt", 0)],
+    with_payload=True,
+    with_vectors=False,
+)
+
+for record in records:
+    print("Point ID:", record.id)
+    print("Payload:", record.payload)
